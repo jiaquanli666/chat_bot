@@ -144,6 +144,14 @@ uv run streamlit run app/core/app_file_uploader.py
          → 自动生成标题 & 摘要并写入 MySQL
 ```
 
+## 实机演示图片
+### 1. 知识库更新服务
+   [![zhi-shi-ku-geng-xin-fu-wu.png](https://i.postimg.cc/rpj2tZR0/zhi-shi-ku-geng-xin-fu-wu.png)](https://postimg.cc/R3WDkRR4)
+### 2. 登陆界面
+   [![deng-lu-jie-mian.png](https://i.postimg.cc/1tYxvgHt/deng-lu-jie-mian.png)](https://postimg.cc/JDJdnzSV)
+### 3. 对话界面
+   [![dui-hua-jie-mian.png](https://i.postimg.cc/WzDBC2WC/dui-hua-jie-mian.png)](https://postimg.cc/jnb3Jrr4)
+
 ## 许可
 
 MIT License
