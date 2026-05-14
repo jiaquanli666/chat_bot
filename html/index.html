@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatBot - AI 智能助手</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' },
+                        surface: { 50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1', 400: '#94a3b8', 500: '#64748b', 600: '#475569', 700: '#334155', 800: '#1e293b', 900: '#0f172a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+        body { background: #f8fafc; }
+
+        /* Scrollbar */
+        .scroll-thin::-webkit-scrollbar { width: 5px; }
+        .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+        .scroll-thin::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 20px; }
+        .scroll-thin::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }
+
+        .scroll-dark::-webkit-scrollbar { width: 5px; }
+        .scroll-dark::-webkit-scrollbar-track { background: transparent; }
+        .scroll-dark::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 20px; }
+
+        /* Animations */
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+        @keyframes slideLeft { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes shimmer { 0% { background-position: -200px 0; } 100% { background-position: calc(200px + 100%) 0; } }
+        .anim-fade-up { animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+        .anim-fade-in { animation: fadeIn 0.25s ease; }
+        .anim-scale-in { animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        .anim-slide-left { animation: slideLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        /* Typing dots */
+        .typing-dots span { display: inline-block; animation: dotBounce 1.4s infinite ease-in-out; }
+        .typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+        @keyframes dotBounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+
+        /* Sidebar */
+        .nav-item { transition: all 0.15s ease; }
+        .nav-item:hover { background: rgba(255,255,255,0.06); }
+        .nav-item.active { background: rgba(59,130,246,0.15); border-left: 3px solid #3b82f6; }
+        .nav-item:not(.active) { border-left: 3px solid transparent; }
+
+        /* Input */
+        .chat-input:focus { box-shadow: 0 0 0 3px rgba(59,130,246,0.12); }
+
+        /* Message bubble tails */
+        .bubble-user { border-bottom-right-radius: 4px; }
+        .bubble-bot { border-bottom-left-radius: 4px; }
+
+        /* Status pulse */
+        .status-pulse { animation: softPulse 2s ease-in-out infinite; }
+        @keyframes softPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* Markdown 渲染样式 */
+        .markdown-body { line-height: 1.75; word-break: break-word; }
+        .markdown-body p { margin: 0.5em 0; }
+        .markdown-body p:first-child { margin-top: 0; }
+        .markdown-body p:last-child { margin-bottom: 0; }
+        .markdown-body strong { font-weight: 700; color: #1e293b; }
+        .markdown-body em { font-style: italic; }
+        .markdown-body code { background: #f1f5f9; padding: 0.15em 0.4em; border-radius: 4px; font-size: 0.875em; font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', Menlo, monospace; color: #e11d48; }
+        .markdown-body pre { background: #1e293b; color: #e2e8f0; padding: 1em 1.2em; border-radius: 10px; overflow-x: auto; margin: 0.75em 0; font-size: 0.8375em; line-height: 1.6; }
+        .markdown-body pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+        .markdown-body ul, .markdown-body ol { padding-left: 1.5em; margin: 0.5em 0; }
+        .markdown-body li { margin: 0.25em 0; }
+        .markdown-body ul li::marker { color: #3b82f6; }
+        .markdown-body h1 { font-size: 1.35em; font-weight: 700; margin: 1em 0 0.4em; color: #0f172a; }
+        .markdown-body h2 { font-size: 1.15em; font-weight: 700; margin: 0.85em 0 0.35em; color: #0f172a; }
+        .markdown-body h3 { font-size: 1.05em; font-weight: 600; margin: 0.7em 0 0.3em; color: #1e293b; }
+        .markdown-body h4, .markdown-body h5, .markdown-body h6 { font-size: 1em; font-weight: 600; margin: 0.5em 0 0.25em; color: #334155; }
+        .markdown-body blockquote { border-left: 3px solid #3b82f6; padding: 0.4em 0.9em; margin: 0.5em 0; background: #f8fafc; border-radius: 0 6px 6px 0; color: #475569; }
+        .markdown-body table { width: 100%; border-collapse: collapse; margin: 0.75em 0; font-size: 0.875em; }
+        .markdown-body th { background: #f1f5f9; font-weight: 600; padding: 0.6em 0.9em; text-align: left; border-bottom: 2px solid #e2e8f0; }
+        .markdown-body td { padding: 0.5em 0.9em; border-bottom: 1px solid #f1f5f9; }
+        .markdown-body a { color: #3b82f6; text-decoration: underline; }
+        .markdown-body hr { border: none; border-top: 1px solid #e2e8f0; margin: 1em 0; }
+        .markdown-body img { max-width: 100%; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <div id="app" class="h-screen flex overflow-hidden bg-surface-50">
+
+        <!-- ========== 登录页 ========== -->
+        <div v-if="!isLoggedIn" class="fixed inset-0 z-50 flex">
+            <!-- 左侧品牌区 -->
+            <div class="hidden lg:flex w-[480px] bg-surface-900 relative overflow-hidden flex-col justify-between p-12">
+                <div>
+                    <div class="flex items-center gap-3 mb-16">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        </div>
+                        <span class="text-white font-bold text-lg tracking-tight">ChatBot</span>
+                    </div>
+                    <h1 class="text-3xl font-bold text-white leading-tight mb-4">AI 驱动的<br>智能知识助手</h1>
+                    <p class="text-surface-400 text-base leading-relaxed max-w-sm">基于 RAG 架构，融合语义检索与大语言模型，为您提供精准专业的问答体验。</p>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <span class="px-3 py-1.5 bg-white/10 rounded-full text-xs text-surface-300">Milvus 向量检索</span>
+                    <span class="px-3 py-1.5 bg-white/10 rounded-full text-xs text-surface-300">BM25 关键词匹配</span>
+                    <span class="px-3 py-1.5 bg-white/10 rounded-full text-xs text-surface-300">RRF 融合排序</span>
+                    <span class="px-3 py-1.5 bg-white/10 rounded-full text-xs text-surface-300">通义千问大模型</span>
+                </div>
+                <div class="absolute inset-0 bg-gradient-to-br from-blue-600/20 via-transparent to-transparent pointer-events-none"></div>
+            </div>
+
+            <!-- 右侧表单区 -->
+            <div class="flex-1 flex items-center justify-center bg-white p-8">
+                <div class="w-full max-w-[380px] anim-fade-up">
+                    <div class="lg:hidden flex items-center gap-3 mb-10">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
+                            <svg class="w-4.5 h-4.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        </div>
+                        <span class="font-bold text-lg text-surface-900">ChatBot</span>
+                    </div>
+
+                    <h2 class="text-2xl font-bold text-surface-900 mb-1.5">{{ isLoginView ? '欢迎回来' : '创建账户' }}</h2>
+                    <p class="text-surface-500 text-sm mb-8">{{ isLoginView ? '登录您的账户以继续' : '填写信息创建新账户' }}</p>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-surface-700 mb-1.5">用户名</label>
+                            <input v-model="authForm.username" type="text" placeholder="请输入用户名"
+                                   class="w-full bg-surface-50 border border-surface-200 rounded-xl px-4 py-3 text-sm text-surface-900 placeholder-surface-400 outline-none transition-all focus:border-primary-500 focus:bg-white focus:ring-4 focus:ring-primary-500/10">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-surface-700 mb-1.5">密码</label>
+                            <input v-model="authForm.password" @keyup.enter="handleAuth" type="password" placeholder="请输入密码"
+                                   class="w-full bg-surface-50 border border-surface-200 rounded-xl px-4 py-3 text-sm text-surface-900 placeholder-surface-400 outline-none transition-all focus:border-primary-500 focus:bg-white focus:ring-4 focus:ring-primary-500/10">
+                        </div>
+
+                        <label class="flex items-center gap-2 cursor-pointer select-none py-1">
+                            <input type="checkbox" v-model="rememberMe" class="w-4 h-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                            <span class="text-sm text-surface-500">记住我</span>
+                        </label>
+
+                        <button @click="handleAuth" :disabled="loading"
+                                class="w-full bg-surface-900 hover:bg-surface-800 active:bg-black text-white rounded-xl py-3 text-sm font-semibold transition-all disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2">
+                            <div v-if="loading" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                            <span v-else>{{ isLoginView ? '登 录' : '注 册' }}</span>
+                        </button>
+                    </div>
+
+                    <p class="text-center text-sm text-surface-400 mt-6">
+                        {{ isLoginView ? '还没有账户？' : '已有账户？' }}
+                        <span @click="isLoginView = !isLoginView" class="text-primary-600 font-medium cursor-pointer hover:text-primary-700 transition-colors">{{ isLoginView ? '立即注册' : '立即登录' }}</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 主界面 ========== -->
+        <template v-if="isLoggedIn">
+            <!-- 侧边栏 -->
+            <aside class="w-72 bg-surface-900 flex flex-col select-none">
+                <!-- Logo -->
+                <div class="px-5 py-4 flex items-center justify-between border-b border-white/5">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        </div>
+                        <span class="text-white font-semibold text-base tracking-tight">ChatBot</span>
+                    </div>
+                    <button @click="startNewChat"
+                            class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white/60 hover:text-white transition-all flex items-center justify-center"
+                            title="新对话">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    </button>
+                </div>
+
+                <!-- 会话列表 -->
+                <div class="flex-1 overflow-y-auto scroll-dark py-2 px-3 space-y-0.5">
+                    <p class="px-3 py-2 text-xs font-medium text-surface-500 uppercase tracking-wider">对话记录</p>
+                    <div v-for="item in sessions" :key="item.session_id"
+                         @click="loadChatHistory(item.session_id)"
+                         :class="['nav-item px-3 py-2.5 rounded-lg cursor-pointer group flex items-center gap-2.5',
+                                  currentSessionId === item.session_id ? 'active' : '']">
+                        <svg class="w-4 h-4 flex-shrink-0" :class="currentSessionId === item.session_id ? 'text-primary-400' : 'text-surface-500'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                        </svg>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm truncate" :class="currentSessionId === item.session_id ? 'text-white font-medium' : 'text-surface-300'">{{ item.title }}</div>
+                            <div class="text-xs mt-0.5" :class="currentSessionId === item.session_id ? 'text-primary-300/70' : 'text-surface-600'">{{ item.update_time }}</div>
+                        </div>
+                        <button @click.stop="handleDeleteSession(item.session_id)"
+                                :class="['opacity-0 group-hover:opacity-100 transition-all p-1.5 rounded-md flex-shrink-0',
+                                         currentSessionId === item.session_id ? 'hover:bg-white/10 text-white/40 hover:text-red-300' : 'hover:bg-red-500/10 text-surface-600 hover:text-red-400']">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+
+                    <div v-if="sessions.length === 0" class="text-center py-16">
+                        <svg class="w-8 h-8 mx-auto mb-3 text-surface-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                        <p class="text-xs text-surface-600">点击 + 开始新对话</p>
+                    </div>
+                </div>
+
+                <!-- 用户区 -->
+                <div class="p-3 border-t border-white/5">
+                    <div class="flex items-center justify-between px-2 py-1.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 shadow-md shadow-blue-500/20">
+                                {{ authForm.username ? authForm.username[0].toUpperCase() : 'U' }}
+                            </div>
+                            <span class="text-sm text-surface-300 truncate">{{ authForm.username }}</span>
+                        </div>
+                        <button @click="handleLogout" class="p-1.5 rounded-lg hover:bg-white/10 text-surface-500 hover:text-red-400 transition-all flex-shrink-0" title="退出登录">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 聊天区 -->
+            <main class="flex-1 flex flex-col min-w-0 bg-surface-50">
+                <!-- 聊天窗口 -->
+                <div id="chatWindow" class="flex-1 overflow-y-auto scroll-thin">
+                    <!-- 空状态 -->
+                    <div v-if="messages.length === 0" class="h-full flex flex-col items-center justify-center px-6">
+                        <div class="w-16 h-16 rounded-2xl bg-white border border-surface-200 flex items-center justify-center mb-6 shadow-sm">
+                            <svg class="w-8 h-8 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z"/></svg>
+                        </div>
+                        <h3 class="text-lg font-semibold text-surface-800 mb-1.5">有什么我可以帮助你的？</h3>
+                        <p class="text-surface-400 text-sm text-center max-w-sm">基于 RAG 架构的智能知识助手，从知识库中检索最相关的信息为你解答。</p>
+                    </div>
+
+                    <!-- 消息列表 -->
+                    <div class="max-w-[900px] mx-auto px-6 lg:px-10 py-6 space-y-6">
+                        <template v-for="(msg, index) in messages" :key="index">
+                            <!-- 状态行 -->
+                            <div v-if="msg.role === 'bot' && index === messages.length - 1 && currentStatus"
+                                 class="flex items-center gap-2 px-1 anim-fade-in">
+                                <span class="flex-shrink-0 w-1.5 h-1.5 rounded-full bg-primary-400 status-pulse"></span>
+                                <span class="text-xs text-primary-500 font-medium">{{ currentStatus }}</span>
+                            </div>
+
+                            <!-- 用户消息 -->
+                            <div v-if="msg.role === 'user'" class="flex justify-end anim-slide-left">
+                                <div class="flex items-end gap-2.5 max-w-[75%]">
+                                    <div class="bubble-user bg-primary-600 text-white px-5 py-3 rounded-2xl text-sm leading-relaxed shadow-md shadow-primary-600/10">
+                                        <pre class="whitespace-pre-wrap font-sans">{{ msg.content }}</pre>
+                                    </div>
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 shadow-sm">
+                                        {{ authForm.username ? authForm.username[0].toUpperCase() : 'U' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- AI 消息 -->
+                            <div v-if="msg.role === 'bot'" class="flex justify-start anim-fade-up">
+                                <div class="flex items-start gap-2.5 max-w-[75%]">
+                                    <div class="w-8 h-8 rounded-lg bg-white border border-surface-200 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
+                                        <svg class="w-4 h-4 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z"/></svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div v-if="msg.content === ''" class="typing-dots flex gap-1 px-5 py-3">
+                                            <span class="w-1.5 h-1.5 bg-surface-400 rounded-full"></span>
+                                            <span class="w-1.5 h-1.5 bg-surface-400 rounded-full"></span>
+                                            <span class="w-1.5 h-1.5 bg-surface-400 rounded-full"></span>
+                                        </div>
+                                        <div v-else class="bubble-bot bg-white border border-surface-100 px-5 py-3 rounded-2xl text-sm text-surface-700 leading-relaxed shadow-sm">
+                                            <div class="markdown-body" v-html="renderMarkdown(msg.content)"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 输入区 -->
+                <div class="border-t border-surface-200 bg-white/80 backdrop-blur-sm">
+                    <div class="max-w-[900px] mx-auto px-6 lg:px-10 py-4">
+                        <div class="flex items-end gap-3 bg-surface-50 border border-surface-200 rounded-2xl px-4 py-2 transition-all focus-within:border-primary-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-primary-500/8">
+                            <textarea v-model="userInput"
+                                      @keydown.enter.prevent="handleSendMessage"
+                                      rows="1"
+                                      placeholder="输入您的问题..."
+                                      class="chat-input flex-1 bg-transparent border-none outline-none text-sm text-surface-800 placeholder-surface-400 py-2 resize-none"
+                                      style="min-height: 28px; max-height: 140px;"></textarea>
+                            <button @click="handleSendMessage"
+                                    :disabled="loading || !userInput.trim()"
+                                    class="flex-shrink-0 w-9 h-9 rounded-xl bg-surface-900 hover:bg-surface-800 active:bg-black text-white flex items-center justify-center transition-all disabled:opacity-25 disabled:pointer-events-none">
+                                <svg v-if="!loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                <div v-else class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                            </button>
+                        </div>
+                        <p class="text-center text-[11px] text-surface-400 mt-2.5">Enter 发送 · 内容由 AI 生成，仅供参考</p>
+                    </div>
+                </div>
+            </main>
+        </template>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, nextTick } = Vue;
+        const API_BASE = "";
+        axios.defaults.withCredentials = true;
+
+        createApp({
+            setup() {
+                // 配置 marked
+                marked.setOptions({ breaks: true, gfm: true });
+                const renderMarkdown = (text) => {
+                    if (!text) return '';
+                    try { return marked.parse(text); } catch (e) { return text; }
+                };
+                const isLoggedIn = ref(false), isLoginView = ref(true), loading = ref(false), rememberMe = ref(true), currentStatus = ref('');
+                const authForm = ref({ username: '', password: '' });
+                const sessions = ref([]), messages = ref([]), currentSessionId = ref(null), userInput = ref("");
+
+                const fetchSessions = async () => {
+                    try {
+                        const res = await axios.get(`${API_BASE}/sessions`);
+                        sessions.value = [...res.data.data];
+                    } catch (e) {
+                        if (e.response?.status === 401) {
+                            isLoggedIn.value = false;
+                            localStorage.removeItem('isLoggedIn');
+                            localStorage.removeItem('username');
+                        }
+                    }
+                };
+
+                const handleAuth = async () => {
+                    const url = isLoginView.value ? "/auth/login" : "/auth/register";
+                    try {
+                        await axios.post(`${API_BASE}${url}?username=${authForm.value.username}&password=${authForm.value.password}`);
+                        if (isLoginView.value) {
+                            isLoggedIn.value = true;
+                            if (rememberMe.value) {
+                                localStorage.setItem('isLoggedIn', 'true');
+                                localStorage.setItem('username', authForm.value.username);
+                            }
+                            fetchSessions();
+                        } else {
+                            isLoginView.value = true;
+                            alert("注册成功，请登录");
+                        }
+                    } catch (e) {
+                        alert(e.response?.data?.detail || "操作失败");
+                    }
+                };
+
+                const loadChatHistory = async (uuid) => {
+                    currentSessionId.value = uuid;
+                    try {
+                        const res = await axios.get(`${API_BASE}/chat/${uuid}`);
+                        messages.value = res.data.data.flatMap(m => [
+                            { role: 'user', content: m.user_input },
+                            { role: 'bot', content: m.raw_output }
+                        ]);
+                        scrollToBottom();
+                    } catch (e) { alert("加载失败"); }
+                };
+
+                const handleSendMessage = async () => {
+                    const text = userInput.value.trim();
+                    if (!text || loading.value) return;
+                    userInput.value = "";
+                    loading.value = true;
+
+                    let isNew = false;
+                    if (!currentSessionId.value) {
+                        isNew = true;
+                        try {
+                            const res = await axios.post(`${API_BASE}/sessions`);
+                            currentSessionId.value = res.data.data.session_id;
+                        } catch (e) {
+                            alert("创建会话失败");
+                            loading.value = false;
+                            return;
+                        }
+                    }
+
+                    messages.value.push({ role: 'user', content: text });
+                    const botIdx = messages.value.push({ role: 'bot', content: '' }) - 1;
+                    scrollToBottom();
+
+                    try {
+                        const response = await fetch(`${API_BASE}/chat`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ session_uuid: currentSessionId.value, input_text: text })
+                        });
+
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = '';
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            const chunk = decoder.decode(value);
+                            buffer += chunk;
+                            while (buffer.length > 0) {
+                                const si = buffer.indexOf('[状态]');
+                                if (si !== -1) {
+                                    const before = buffer.substring(0, si);
+                                    if (before.trim()) messages.value[botIdx].content += before;
+                                    const se = buffer.indexOf('\n', si);
+                                    if (se !== -1) {
+                                        currentStatus.value = buffer.substring(si, se).replace(/\[状态\]\s*/, '').trim();
+                                        let nx = se + 1;
+                                        while (nx < buffer.length && (buffer[nx] === ' ' || buffer[nx] === '\n' || buffer[nx] === '\t')) nx++;
+                                        buffer = buffer.substring(nx);
+                                    } else break;
+                                } else {
+                                    messages.value[botIdx].content += buffer;
+                                    buffer = '';
+                                }
+                            }
+                            scrollToBottom();
+                        }
+                        if (buffer.trim()) messages.value[botIdx].content += buffer;
+                        setTimeout(() => { currentStatus.value = ''; }, 1500);
+
+                        if (isNew) {
+                            await fetchSessions();
+                            let count = 0;
+                            const check = setInterval(async () => {
+                                await fetchSessions();
+                                count++;
+                                const cur = sessions.value.find(s => s.session_id === currentSessionId.value);
+                                if ((cur && cur.title !== '新对话') || count >= 10) clearInterval(check);
+                            }, 800);
+                        } else fetchSessions();
+                    } catch (e) {
+                        messages.value[botIdx].content = "连接失败，请检查网络";
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const startNewChat = () => { currentSessionId.value = null; messages.value = []; userInput.value = ""; };
+                const handleLogout = () => {
+                    document.cookie = "session_id=; Max-Age=0; path=/;";
+                    localStorage.removeItem('isLoggedIn'); localStorage.removeItem('username');
+                    location.reload();
+                };
+                const handleDeleteSession = async (uuid) => {
+                    if (confirm("确定要删除这个对话吗？")) {
+                        await axios.delete(`${API_BASE}/delete/${uuid}`);
+                        if (currentSessionId.value === uuid) startNewChat();
+                        fetchSessions();
+                    }
+                };
+                const scrollToBottom = () => nextTick(() => {
+                    const b = document.getElementById('chatWindow');
+                    if (b) b.scrollTop = b.scrollHeight;
+                });
+
+                onMounted(() => {
+                    const sl = localStorage.getItem('isLoggedIn');
+                    const su = localStorage.getItem('username');
+                    if (sl === 'true' && su) authForm.value.username = su;
+                    if (document.cookie.includes("session_id")) { isLoggedIn.value = true; fetchSessions(); }
+                    else if (sl === 'true') { isLoggedIn.value = false; localStorage.removeItem('isLoggedIn'); }
+                });
+
+                return {
+                    isLoggedIn, isLoginView, loading, rememberMe, authForm, handleAuth, handleLogout,
+                    sessions, currentSessionId, messages, userInput, loadChatHistory,
+                    handleSendMessage, startNewChat, handleDeleteSession, currentStatus, renderMarkdown
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
